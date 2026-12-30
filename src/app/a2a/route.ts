@@ -17,6 +17,7 @@ import { sanitizeErrorMessage } from "@omniroute/open-sse/utils/error.ts";
 import { getTaskManager } from "@/lib/a2a/taskManager";
 import { logRoutingDecision } from "@/lib/a2a/routingLogger";
 import { resolveA2AComboAttribution } from "@/lib/a2a/resolveComboAttribution";
+import { normalizeA2ARole } from "@/lib/a2a/roles";
 import { createA2AStream, SSE_HEADERS } from "@/lib/a2a/streaming";
 import {
   A2A_SKILL_HANDLERS,
@@ -115,7 +116,7 @@ function toMessageArray(raw: unknown): A2AMessage[] | null {
       .map((entry) => {
         if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
         const msg = entry as Record<string, unknown>;
-        const role = typeof msg.role === "string" && msg.role.trim() ? msg.role : "user";
+        const role = normalizeA2ARole(msg.role);
         const content = typeof msg.content === "string" ? msg.content : null;
         if (!content) return null;
         return { role, content };
@@ -126,7 +127,7 @@ function toMessageArray(raw: unknown): A2AMessage[] | null {
 
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const message = raw as Record<string, unknown>;
-  const role = typeof message.role === "string" && message.role.trim() ? message.role : "user";
+  const role = normalizeA2ARole(message.role);
 
   // Canonical A2A shape: { message: { role, content } }
   if (typeof message.content === "string" && message.content.trim()) {

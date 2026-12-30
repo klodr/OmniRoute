@@ -103,6 +103,13 @@ confirmed combo, retaining an unconfirmed request as `requestedCombo`.
 }
 ```
 
+#### Message roles
+
+A message may name its sender the A2A way: `user` or `agent` (0.3), `ROLE_USER` or `ROLE_AGENT`
+(1.0). The skills receive chat roles: `ROLE_USER` becomes `user`, `agent` and `ROLE_AGENT` become
+`assistant`, and a message without a role (or with `ROLE_UNSPECIFIED`) is the caller's, `user`.
+Any other role (`system`, `assistant`, `tool`) is kept as sent.
+
 #### Non-blocking mode — `configuration.returnImmediately`
 
 `message/send` waits for the skill by default. With `configuration.returnImmediately: true`

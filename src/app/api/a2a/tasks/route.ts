@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { normalizeA2ARole } from "@/lib/a2a/roles";
 import { getTaskManager, type TaskState } from "@/lib/a2a/taskManager";
 import { authorizeA2ATaskRoute } from "@/app/api/a2a/_auth";
 import { createConductorTask } from "@/lib/conductor/hubProxy";
@@ -171,8 +172,9 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+  // An A2A client names the caller `ROLE_USER` (1.0); read it as the chat role `user`.
   const prompt =
-    [...messages].reverse().find((m) => m.role === "user")?.content ??
+    [...messages].reverse().find((m) => normalizeA2ARole(m.role) === "user")?.content ??
     messages[messages.length - 1].content;
 
   const created = await createConductorTask({

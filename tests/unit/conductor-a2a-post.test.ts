@@ -148,3 +148,41 @@ test("sem repo na metadata → 400 (delegação exige repo); skill não-conducto
   );
   assert.equal(wrongSkill.status, 400);
 });
+
+// An A2A client names the caller ROLE_USER (1.0). The prompt is the caller's last message: the
+// route looked for the role `user` only, found none, and fell back to the last message of the
+// conversation, here the agent's.
+test("A2A role names: the prompt is the last ROLE_USER message, not the agent's reply", async (t) => {
+  await freshPosture(t);
+  await enableA2A();
+  const bodies: unknown[] = [];
+  await new Promise<void>((resolve) => {
+    const server = createServer((req, res) => {
+      let raw = "";
+      req.on("data", (c) => (raw += c));
+      req.on("end", () => {
+        bodies.push(JSON.parse(raw));
+        res.writeHead(201, { "content-type": "application/json" });
+        res.end(JSON.stringify({ id: "t_roles", status: "submitted" }));
+      });
+    });
+    servers.push(server);
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      process.env.CONDUCTOR_HUB_URL = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}`;
+      resolve();
+    });
+  });
+  const res = await tasksRoute.POST(
+    delegationRequest({
+      ...VALID_BODY,
+      messages: [
+        { role: "ROLE_USER", content: "add a README" },
+        { role: "ROLE_AGENT", content: "Which sections do you want?" },
+      ],
+    })
+  );
+  assert.equal(res.status, 201);
+  const sent = bodies[0] as { spec: { prompt: string } };
+  assert.equal(sent.spec.prompt, "add a README");
+});
