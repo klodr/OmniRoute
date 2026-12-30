@@ -177,12 +177,35 @@ curl -N -X POST http://localhost:20128/a2a \
 
 **SSE Events:**
 
+Each event is a JSON-RPC 2.0 response: it repeats the `id` of the request and carries one
+update in `result`. The stream opens with the task, sends one `artifact-update` per artifact of
+the skill result, and ends with a `status-update` marked `final`, whose `metadata` is the skill's
+result metadata. A skill that fails ends the stream with a `failed` status whose message carries
+the sanitized error.
+
 ```
-data: {"jsonrpc":"2.0","method":"message/stream","params":{"task":{"id":"...","state":"working"},"chunk":{"type":"text","content":"..."}}}
+data: {"jsonrpc":"2.0","id":"1","result":{"kind":"task","id":"TASK_UUID","contextId":"CONTEXT_UUID","status":{"state":"working","timestamp":"..."}}}
+
+data: {"jsonrpc":"2.0","id":"1","result":{"kind":"artifact-update","taskId":"TASK_UUID","contextId":"CONTEXT_UUID","artifact":{"artifactId":"artifact-0","parts":[{"kind":"text","text":"..."}]},"lastChunk":true}}
 
 : heartbeat 2026-03-03T17:00:00Z
 
-data: {"jsonrpc":"2.0","method":"message/stream","params":{"task":{"id":"...","state":"completed"},"metadata":{...}}}
+data: {"jsonrpc":"2.0","id":"1","result":{"kind":"status-update","taskId":"TASK_UUID","contextId":"CONTEXT_UUID","status":{"state":"completed","timestamp":"..."},"metadata":{...},"final":true}}
+```
+
+`contextId` is the one of the request message (`params.message.contextId`) when it has one,
+otherwise it is generated for the stream.
+
+Called as `SendStreamingMessage` (A2A 1.0), `result` is a `StreamResponse` instead: `task`,
+`artifactUpdate` or `statusUpdate`, with `TASK_STATE_*` states, parts written
+`{ "text": "...", "mediaType": "text/plain" }`, and neither `kind` nor `final`:
+
+```
+data: {"jsonrpc":"2.0","id":1,"result":{"task":{"id":"TASK_UUID","contextId":"CONTEXT_UUID","status":{"state":"TASK_STATE_WORKING","timestamp":"..."}}}}
+
+data: {"jsonrpc":"2.0","id":1,"result":{"artifactUpdate":{"taskId":"TASK_UUID","contextId":"CONTEXT_UUID","artifact":{"artifactId":"artifact-0","parts":[{"text":"...","mediaType":"text/plain"}]},"lastChunk":true}}}
+
+data: {"jsonrpc":"2.0","id":1,"result":{"statusUpdate":{"taskId":"TASK_UUID","contextId":"CONTEXT_UUID","status":{"state":"TASK_STATE_COMPLETED","timestamp":"..."},"metadata":{...}}}}
 ```
 
 ### `tasks/get` — Query Task Status

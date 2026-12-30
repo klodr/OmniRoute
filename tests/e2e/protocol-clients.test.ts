@@ -70,10 +70,12 @@ async function consumeA2AStream(response: Response): Promise<{
       } catch {
         continue;
       }
-      const nextTaskId = parsed?.params?.task?.id;
-      const nextState = parsed?.params?.task?.state;
+      // Each event is a JSON-RPC response; `result` is a 0.3 Task or task update.
+      const result = parsed?.result;
+      const nextTaskId = result?.kind === "task" ? result?.id : result?.taskId;
+      const nextState = result?.status?.state;
       if (nextTaskId) taskId = nextTaskId;
-      if (parsed?.params?.chunk) chunks += 1;
+      if (result?.kind === "artifact-update") chunks += 1;
       if (
         typeof nextState === "string" &&
         ["completed", "failed", "cancelled"].includes(nextState)

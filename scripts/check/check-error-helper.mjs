@@ -385,7 +385,7 @@ function sanitizingLocalBuilders(source) {
 const MCP_RESULT_FIELD = /(?<![.\w])(?:message|error|text)\s*:/;
 
 // A2A JSON-RPC sinks: `jsonRpcError(id, code, message)` is the JSON-RPC error body and
-// `createFailureEvent(taskId, error)` is the SSE failure event's `metadata.error`. Both
+// `createFailureEvent(envelope, taskId, error)` is the SSE failure event's status message. Both
 // reach the A2A client verbatim. Scoped to the A2A files so the rest of the scan stays
 // byte-identical.
 const A2A_SINK_CALL = /\b(?:jsonRpcError|createFailureEvent)\s*\(/;

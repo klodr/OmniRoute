@@ -429,8 +429,8 @@ function finalState(method: Method, text: string): string | undefined {
   const events = text
     .split("\n")
     .filter((line) => line.startsWith("data: "))
-    .map((line) => JSON.parse(line.slice(6)) as { params?: { task?: { state?: string } } });
-  return events.at(-1)?.params?.task?.state;
+    .map((line) => JSON.parse(line.slice(6)) as { result?: { status?: { state?: string } } });
+  return events.at(-1)?.result?.status?.state;
 }
 
 // With the caller's key rejected, smart-routing and cost-analysis fail the

@@ -152,12 +152,35 @@ curl -N -X POST http://localhost:20128/a2a \
 
 **SSE Events:**
 
+Each event is a JSON-RPC 2.0 response: it repeats the `id` of the request and carries one
+update in `result`. The stream opens with the task, sends one `artifact-update` per artifact of
+the skill result, and ends with a `status-update` marked `final`, whose `metadata` is the skill's
+result metadata. A skill that fails ends the stream with a `failed` status whose message carries
+the sanitized error.
+
 ```
-data: {"jsonrpc":"2.0","method":"message/stream","params":{"task":{"id":"...","state":"working"},"chunk":{"type":"text","content":"Quantum computing..."}}}
+data: {"jsonrpc":"2.0","id":"1","result":{"kind":"task","id":"TASK_UUID","contextId":"CONTEXT_UUID","status":{"state":"working","timestamp":"..."}}}
+
+data: {"jsonrpc":"2.0","id":"1","result":{"kind":"artifact-update","taskId":"TASK_UUID","contextId":"CONTEXT_UUID","artifact":{"artifactId":"artifact-0","parts":[{"kind":"text","text":"..."}]},"lastChunk":true}}
 
 : heartbeat 2026-03-04T21:00:00Z
 
-data: {"jsonrpc":"2.0","method":"message/stream","params":{"task":{"id":"...","state":"completed"},"metadata":{...}}}
+data: {"jsonrpc":"2.0","id":"1","result":{"kind":"status-update","taskId":"TASK_UUID","contextId":"CONTEXT_UUID","status":{"state":"completed","timestamp":"..."},"metadata":{...},"final":true}}
+```
+
+`contextId` is the one of the request message (`params.message.contextId`) when it has one,
+otherwise it is generated for the stream.
+
+Called as `SendStreamingMessage` (A2A 1.0), `result` is a `StreamResponse` instead: `task`,
+`artifactUpdate` or `statusUpdate`, with `TASK_STATE_*` states, parts written
+`{ "text": "...", "mediaType": "text/plain" }`, and neither `kind` nor `final`:
+
+```
+data: {"jsonrpc":"2.0","id":1,"result":{"task":{"id":"TASK_UUID","contextId":"CONTEXT_UUID","status":{"state":"TASK_STATE_WORKING","timestamp":"..."}}}}
+
+data: {"jsonrpc":"2.0","id":1,"result":{"artifactUpdate":{"taskId":"TASK_UUID","contextId":"CONTEXT_UUID","artifact":{"artifactId":"artifact-0","parts":[{"text":"...","mediaType":"text/plain"}]},"lastChunk":true}}}
+
+data: {"jsonrpc":"2.0","id":1,"result":{"statusUpdate":{"taskId":"TASK_UUID","contextId":"CONTEXT_UUID","status":{"state":"TASK_STATE_COMPLETED","timestamp":"..."},"metadata":{...}}}}
 ```
 
 ### `tasks/get` — Query Task Status
@@ -394,11 +417,11 @@ while (true) {
   const chunk = decoder.decode(value);
   for (const line of chunk.split("\n")) {
     if (line.startsWith("data: ")) {
-      const event = JSON.parse(line.slice(6));
-      if (event.params.chunk) {
-        process.stdout.write(event.params.chunk.content);
+      const { result } = JSON.parse(line.slice(6));
+      if (result.kind === "artifact-update") {
+        process.stdout.write(result.artifact.parts[0].text);
       }
-      if (event.params.task.state === "completed") {
+      if (result.kind === "status-update" && result.status.state === "completed") {
         console.log("\n✅ Stream completed");
       }
     }
@@ -627,23 +650,22 @@ async function streamingDashboard(prompt: string) {
 
     for (const line of decoder.decode(value).split("\n")) {
       if (line.startsWith("data: ")) {
-        const event = JSON.parse(line.slice(6));
-        const state = event.params.task.state;
+        const { result } = JSON.parse(line.slice(6));
 
-        if (state === "working" && event.params.chunk) {
+        if (result.kind === "artifact-update") {
           totalChunks++;
           process.stdout.write(
-            `\r[Chunk ${totalChunks}] ${event.params.chunk.content.slice(0, 50)}...`
+            `\r[Chunk ${totalChunks}] ${result.artifact.parts[0].text.slice(0, 50)}...`
           );
         }
-        if (state === "completed") {
-          const meta = event.params.metadata;
+        if (result.kind === "status-update" && result.status.state === "completed") {
+          const meta = result.metadata;
           console.log(
             `\n✅ Done | Cost: $${meta?.cost_envelope?.actual || 0} | Route: ${meta?.routing_explanation || "N/A"}`
           );
         }
-        if (state === "failed") {
-          console.error(`\n❌ Failed: ${event.params.metadata?.error}`);
+        if (result.kind === "status-update" && result.status.state === "failed") {
+          console.error(`\n❌ Failed: ${result.status.message?.parts?.[0]?.text}`);
         }
       }
     }

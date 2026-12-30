@@ -110,9 +110,9 @@ test("message/stream: the failure event and task artifact carry no path or stack
     .split("\n")
     .filter((line) => line.startsWith("data: "))
     .map((line) => JSON.parse(line.slice("data: ".length)));
-  const failure = events.find((e) => e?.params?.task?.state === "failed");
+  const failure = events.find((e) => e?.result?.status?.state === "failed");
   assert.ok(failure, `a failure event was emitted: ${raw}`);
-  assertNoLeak("message/stream metadata.error", failure.params.metadata?.error);
+  assertNoLeak("message/stream status message", failure.result.status.message?.parts?.[0]?.text);
 
   const created = [...failedTaskIds()].filter((id) => !before.has(id));
   assert.equal(created.length, 1, "message/stream created one task");
@@ -138,7 +138,7 @@ test("gate: a raw error alias passed to jsonRpcError or createFailureEvent is fl
   }`;
   const sse = `function f(task, err) {
     const msg = err instanceof Error ? err.message : String(err);
-    controller.enqueue(encoder.encode(createFailureEvent(task.id, msg)));
+    controller.enqueue(encoder.encode(createFailureEvent(envelope, task.id, msg)));
   }`;
   assert.deepEqual(gateRun(rpc), ["src/app/a2a/route.ts"]);
   assert.deepEqual(gateRun(sse, "src/lib/a2a/streaming.ts"), ["src/lib/a2a/streaming.ts"]);
@@ -158,7 +158,7 @@ test("gate: a raw error on an argument line of a multi-line jsonRpcError call is
 test("gate: the sanitized A2A sinks are clean", () => {
   const src = `function f(id, task, err) {
     const msg = sanitizeErrorMessage(err instanceof Error ? err.message : String(err));
-    controller.enqueue(encoder.encode(createFailureEvent(task.id, msg)));
+    controller.enqueue(encoder.encode(createFailureEvent(envelope, task.id, msg)));
     return jsonRpcError(
       id,
       -32603,

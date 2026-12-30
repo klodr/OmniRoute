@@ -289,8 +289,10 @@ export default function A2ADashboardPage() {
           } catch {
             continue;
           }
-          const nextTaskId = parsed?.params?.task?.id;
-          const nextState = parsed?.params?.task?.state;
+          // Each event is a JSON-RPC response; `result` is a 0.3 Task or task update.
+          const result = parsed?.result;
+          const nextTaskId = result?.kind === "task" ? result?.id : result?.taskId;
+          const nextState = result?.status?.state;
           if (nextTaskId) streamTaskId = nextTaskId;
           if (typeof nextState === "string") {
             if (["completed", "failed", "cancelled"].includes(nextState)) {

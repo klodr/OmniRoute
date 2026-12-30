@@ -88,6 +88,7 @@ test("a2a modules consumed outside src/lib/a2a export exactly this surface", () 
         "createCompletionEvent",
         "createFailureEvent",
         "createHeartbeat",
+        "createTaskEvent",
         "formatSSE",
       ],
       taskExecution: [

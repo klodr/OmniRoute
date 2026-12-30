@@ -5,13 +5,15 @@
  *   - message/send     — Synchronous task execution; with
  *                        `configuration.returnImmediately`, replies at once and the
  *                        task is followed with tasks/get
- *   - message/stream   — SSE streaming execution
+ *   - message/stream   — SSE streaming execution; every event is a JSON-RPC response
+ *                        that repeats the request id
  *   - tasks/get        — Query task by ID
  *   - tasks/cancel     — Cancel task by ID
  *
  * Auth: Bearer token via Authorization header
  */
 
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { sanitizeErrorMessage } from "@omniroute/open-sse/utils/error.ts";
 import { getTaskManager } from "@/lib/a2a/taskManager";
@@ -354,9 +356,17 @@ export async function POST(req: NextRequest) {
       const task = tm.createTask({ skill, messages, metadata: params?.metadata }, callerOwner);
       tm.updateTask(task.id, "working");
 
+      // Every event of the stream is a JSON-RPC response to this request: it repeats `id` and
+      // carries the update in `result`, in the version the method name asked for.
+      const contextId = params?.message?.contextId;
       const stream = createA2AStream(
         task,
         async (t) => executeA2ATaskWithState(tm, t, (st) => handler(st, caller)),
+        {
+          requestId: typeof id === "string" || typeof id === "number" ? id : null,
+          protocol: isV1Method ? "1.0" : "0.3",
+          contextId: typeof contextId === "string" && contextId ? contextId : randomUUID(),
+        },
         req.signal,
         {
           onStart: () => tm.beginStream(),
